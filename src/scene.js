@@ -1,13 +1,17 @@
 import * as THREE from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { GLTFLoader } from 'three/addons/loaders/GLTFLoader.js';
+import { measureShield, makeShadowVolume, alignSunToShield } from './shield-geometry.js';
 
 const v = (x, y, z) => new THREE.Vector3(x, y, z);
 
 // In the source GLB, the Sun is along −Z and the magnetometer boom extends along +Z.
-const shieldFace = -1.482;
+// Exhibit distances (in model units), chosen to show the two bodies together.
+const sunDistance = 7.2;
+const sunRadius = 2.15;
+const cameraDistance = 6.8;
+const assets = import.meta.env.BASE_URL + 'assets/';
 const axes = {
-  shield: v(-0.32, 0.22, shieldFace),
   bus: v(0.44, 0.55, 0.56),
   boom: v(0.03, -0.03, 4.27),
 };
@@ -20,16 +24,15 @@ const instruments = {
   wispr: { target: v(0.03, 0.30, 0.10), eye: v(0.7, 1, 0.27), size: 4.20 },
 };
 
-// A dark environment and broad, coloured light sources preserve the folds of the metal foil.
-// Keep the environment invisible so the host can show its own solar image behind the WebGL canvas.
+// Neutral display reflections reveal the folds of the foil in the geometric shadow.
 function reflectionEnvironment(renderer) {
   const width = 256;
   const height = 128;
   const pixels = new Float32Array(width * height * 4);
   const lights = [
-    { direction: v(-1, 0.45, 0.55).normalize(), rgb: [8.8, 4.0, 1.32], power: 9 },
-    { direction: v(-0.28, -0.85, 0.65).normalize(), rgb: [1.45, 0.58, 0.22], power: 8 },
-    { direction: v(0.33, 0.80, 0.48).normalize(), rgb: [2.1, 2.35, 2.75], power: 6 },
+    { direction: v(-1, 0.45, 0.55).normalize(), rgb: [2.0, 2.0, 2.0], power: 9 },
+    { direction: v(-0.28, -0.85, 0.65).normalize(), rgb: [0.45, 0.46, 0.48], power: 8 },
+    { direction: v(0.33, 0.80, 0.48).normalize(), rgb: [1.35, 1.42, 1.55], power: 6 },
     { direction: v(0.92, -0.05, -0.06).normalize(), rgb: [1.0, 1.30, 1.90], power: 12 },
     { direction: v(-0.46, 0.50, -0.74).normalize(), rgb: [1.00, 1.0, 1.12], power: 16 },
   ];
@@ -58,45 +61,50 @@ function reflectionEnvironment(renderer) {
   return reflections;
 }
 
-function buildRadiationDiagram(endpoint) {
-  const diagram = new THREE.Group();
-  const ends = [];
-  const chevrons = [];
-  const incoming = -4.85;
-  const bundles = [[0, 0], [-0.66, 0.16], [0.66, -0.16], [0.27, 0.70], [-0.27, -0.70],
+function buildRadiationDiagram(shield, sunCenter, model, rig) {
+  const diagram = makeShadowVolume(shield);
+  const incoming = shield.outward.clone().negate();
+  const across = v(1, 0, 0).projectOnPlane(incoming).normalize();
+  const up = v().crossVectors(incoming, across);
+  const raycaster = new THREE.Raycaster();
+  const worldDirection = incoming.clone().transformDirection(rig.matrixWorld);
+  const lines = [], arrows = [];
+  const bundles = [[-0.66, 0.16], [0.66, -0.16], [0.27, 0.70], [-0.27, -0.70],
     [1.65, 0], [-1.65, 0], [1.70, -0.90], [-1.70, 0.90]];
   for (const [x, y] of bundles) {
-    const end = endpoint(x, y, incoming);
-    ends.push(x, y, incoming, x, y, end);
-    for (let z = incoming + 0.9; z < end - 0.25; z += 1.6) {
-      chevrons.push(x - 0.042, y - 0.042, z - 0.12, x, y, z,
-        x, y, z, x + 0.042, y + 0.042, z - 0.12);
+    // Emit at the surface of the illustrated disk, then use parallel incident light at the probe.
+    const surfaceDepth = Math.sqrt(sunRadius ** 2 - x * x - y * y);
+    const start = sunCenter.clone().addScaledVector(across, x).addScaledVector(up, y)
+      .addScaledVector(incoming, surfaceDepth);
+    raycaster.set(rig.localToWorld(start.clone()), worldDirection);
+    const hit = raycaster.intersectObject(model, true)[0];
+    const exhibitDepth = shield.center.clone().sub(start).dot(incoming) + shield.aftDepth * 1.04;
+    const travel = hit ? Math.min(hit.distance - 0.005, exhibitDepth) : exhibitDepth;
+    const end = start.clone().addScaledVector(incoming, travel);
+    lines.push(start, end);
+    for (let d = 0.75; d < travel - 0.18; d += 1.6) {
+      const head = start.clone().addScaledVector(incoming, d);
+      const base = head.clone().addScaledVector(incoming, -0.12);
+      arrows.push(base.clone().addScaledVector(across, -0.055), head, head, base.addScaledVector(across, 0.055));
     }
   }
   function strokes(points, color, opacity) {
-    const geometry = new THREE.BufferGeometry();
-    geometry.setAttribute('position', new THREE.Float32BufferAttribute(points, 3));
-    return new THREE.LineSegments(geometry, new THREE.LineBasicMaterial({
-      color, transparent: true, opacity, depthWrite: false, toneMapped: false,
-    }));
+    return new THREE.LineSegments(new THREE.BufferGeometry().setFromPoints(points),
+      new THREE.LineBasicMaterial({color, transparent: true, opacity, depthWrite: false, toneMapped: false}));
   }
-  diagram.add(strokes(ends, 0xff963d, 0.54), strokes(chevrons, 0xffc284, 0.95));
-
-  const shadowLength = 3.8;
-  const shadow = new THREE.Mesh(new THREE.CylinderGeometry(1.09, 1.09, shadowLength, 48, 1, true),
-    new THREE.MeshBasicMaterial({
-      color: 0x69c4c0, transparent: true, opacity: 0.075, depthWrite: false, side: THREE.DoubleSide,
-    }));
-  shadow.rotation.x = Math.PI / 2;
-  shadow.position.z = shieldFace + shadowLength / 2 + 0.13;
-  diagram.add(shadow);
-  const silhouette = [];
-  for (const angle of [0, Math.PI / 2, Math.PI, Math.PI * 1.5]) {
-    const x = 1.09 * Math.cos(angle);
-    const y = 1.09 * Math.sin(angle);
-    silhouette.push(x, y, shadow.position.z - shadowLength / 2, x, y, shadow.position.z + shadowLength / 2);
-  }
-  diagram.add(strokes(silhouette, 0x8dd7d3, 0.30));
+  // A dashed construction line identifies the radius from the visible centre of the Sun.
+  const normal = new THREE.Line(new THREE.BufferGeometry().setFromPoints([sunCenter, shield.center]),
+    new THREE.LineDashedMaterial({color: 0xf7f5ea, dashSize: 0.10, gapSize: 0.07,
+      transparent: true, opacity: 0.80, depthWrite: false, toneMapped: false}));
+  normal.computeLineDistances();
+  normal.renderOrder = 2;
+  const center = new THREE.Points(new THREE.BufferGeometry().setFromPoints([sunCenter]),
+    new THREE.PointsMaterial({color: 0xfff8df, size: 3.5, sizeAttenuation: false, depthWrite: false, toneMapped: false}));
+  center.renderOrder = 2;
+  diagram.add(normal, center);
+  const rays = strokes(lines, 0xff9c48, 0.68);
+  rays.name = 'Incident solar rays';
+  diagram.add(rays, strokes(arrows, 0xffcb8c, 0.95));
   return diagram;
 }
 
@@ -123,13 +131,13 @@ export function createProbeViewer(container, { onReady, onError, onInteract, onA
   const scene = new THREE.Scene();
   const reflections = reflectionEnvironment(renderer);
   scene.environment = reflections.texture;
-  scene.environmentIntensity = 0.75;
+  scene.environmentIntensity = 0.5;
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = THREE.PCFShadowMap;
 
   const rig = new THREE.Group();
   // Pose the probe so the shield and the boom remain legible in a three-quarter view.
-  const zAxis = v(0.88, -0.32, -0.30).normalize();
+  const zAxis = v(0.92, -0.24, -0.30).normalize();
   const xAxis = v(0.28, -0.13, 0.95);
   xAxis.addScaledVector(zAxis, -xAxis.dot(zAxis)).normalize();
   const yAxis = v().crossVectors(zAxis, xAxis);
@@ -137,26 +145,29 @@ export function createProbeViewer(container, { onReady, onError, onInteract, onA
   scene.add(rig);
   const worldPoint = (point) => point.clone().applyQuaternion(rig.quaternion);
 
-  const sunlight = new THREE.DirectionalLight(0xffdfbb, 0.85);
-  sunlight.position.copy(worldPoint(v(-1.9, 0.8, -5)));
+  // Sun position, direct light, rays and shadow all share the measured shield frame.
+  const sunlight = new THREE.DirectionalLight(0xffead2, 2.7);
+  sunlight.name = 'Direct sunlight';
   sunlight.castShadow = true;
-  sunlight.shadow.mapSize.set(1024, 1024);
-  Object.assign(sunlight.shadow.camera, { left: -4, right: 4, top: 4, bottom: -4, near: 0.1, far: 15 });
-  sunlight.shadow.normalBias = 0.018;
-  scene.add(sunlight);
-  const fill = new THREE.DirectionalLight(0xd6e4f5, 0.35);
-  fill.position.set(3, 4, 4);
-  scene.add(fill);
-  // A local soft fill gives the uniformly coated front face readable tonal depth in the exhibit.
-  const shieldFill = new THREE.PointLight(0xffe1bf, 3.6);
-  shieldFill.position.copy(worldPoint(v(-1.00, -0.80, -2.60)));
-  scene.add(shieldFill);
+  sunlight.shadow.mapSize.set(2048, 2048);
+  Object.assign(sunlight.shadow.camera, { left: -3.2, right: 3.2, top: 3.2, bottom: -3.2, near: 0.1, far: 19 });
+  sunlight.shadow.camera.updateProjectionMatrix();
+  sunlight.shadow.normalBias = 0.003;
+  rig.add(sunlight, sunlight.target);
 
+  // The measured EUV limb is 430 pixels in radius in this 1100-pixel image.
+  const sunMaterial = new THREE.SpriteMaterial({transparent: true, depthWrite: false, toneMapped: false});
+  const solarDisk = new THREE.Sprite(sunMaterial);
+  solarDisk.name = 'Solar disk';
+  solarDisk.center.set(550.5 / 1100, 1 - 549.1 / 1100);
+  solarDisk.scale.setScalar(sunRadius * 1100 / 430);
+  solarDisk.visible = false;
+  rig.add(solarDisk);
   const diagram = new THREE.Group();
   diagram.visible = false;
   rig.add(diagram);
   const camera = new THREE.OrthographicCamera(-4, 4, 4, -4, 0.05, 80);
-  camera.position.set(0, 0, 16);
+  camera.position.set(0, 0, cameraDistance);
   const controls = new OrbitControls(camera, canvas);
   controls.enablePan = false;
   controls.enableDamping = true;
@@ -175,8 +186,11 @@ export function createProbeViewer(container, { onReady, onError, onInteract, onA
   let mode = 'overview';
   let selected = null;
   let model;
+  let shield;
+  const viewOffset = new THREE.Vector2();
   let transition;
   let modelBounds;
+  let radiationBounds;
   let previousTime = 0;
   let dirty = true;
   const temp = v();
@@ -196,7 +210,7 @@ export function createProbeViewer(container, { onReady, onError, onInteract, onA
   }
   function publishAnchors() {
     if (!model || !onAnchor) return;
-    const anchors = {};
+    const anchors = {shield: relative(shield.center)};
     for (const [key, point] of Object.entries(axes)) anchors[key] = relative(point);
     if (mode === 'instruments' && instruments[selected]?.point) {
       anchors.instrument = relative(instruments[selected].point);
@@ -214,9 +228,10 @@ export function createProbeViewer(container, { onReady, onError, onInteract, onA
       const ease = t * t * (3 - 2 * t);
       controls.target.lerpVectors(step.fromTarget, step.target, ease);
       temp.lerpVectors(step.fromEye, step.eye, ease).normalize();
-      camera.position.copy(controls.target).addScaledVector(temp, 16);
+      camera.position.copy(controls.target).addScaledVector(temp, cameraDistance);
       camera.zoom = THREE.MathUtils.lerp(step.fromZoom, step.zoom, ease);
-      camera.updateProjectionMatrix();
+      viewOffset.lerpVectors(step.fromOffset, step.offset, ease);
+      updateProjection();
       if (t >= 1) transition = null;
       dirty = true;
     }
@@ -255,18 +270,20 @@ export function createProbeViewer(container, { onReady, onError, onInteract, onA
   }
   function overviewPose(includeDiagram) {
     const bounds = modelBounds.clone();
-    if (includeDiagram) {
-      for (const x of [-1.70, 1.70]) {
-        for (const y of [-0.90, 0.90]) bounds.expandByPoint(worldPoint(v(x, y, -4.85)));
-      }
-    }
+    if (includeDiagram) bounds.union(radiationBounds);
+    const sun = worldPoint(solarDisk.position);
+    // Keep the solar centre visible on narrow screens. In radiation mode frame the entire disk.
+    const margin = sunRadius * (includeDiagram ? 1.14 : 0.36);
+    bounds.expandByPoint(v(sun.x - margin, sun.y - margin, sun.z));
+    bounds.expandByPoint(v(sun.x + margin, sun.y + margin, sun.z));
     const size = bounds.getSize(v());
     const center = bounds.getCenter(v());
     const aspect = width / height;
-    const span = Math.max(size.y / 0.92, size.x / (aspect * 0.86));
-    // A small horizontal offset gives the lit shield room to stand clear of the limb of the Sun.
-    center.x -= span * aspect * 0.035;
-    return { target: center, eye: normalEye, zoom: 8 / span };
+    const span = Math.max(size.y / 0.90, size.x / (aspect * 0.94));
+    const target = worldPoint(v(0, 0, 0.12));
+    // Shift the optical centre to frame both bodies while keeping the probe as the orbit pivot.
+    const offset = new THREE.Vector2((center.x - target.x) / (span * aspect), (target.y - center.y) / span);
+    return { target, offset, eye: normalEye, zoom: 8 / span };
   }
   function pose() {
     if (!modelBounds) return null;
@@ -275,7 +292,7 @@ export function createProbeViewer(container, { onReady, onError, onInteract, onA
       ? { target: v(0, 0, -1.18), eye: v(-0.36, 0.52, -1), size: 3.85 }
       : instruments[selected] || { target: v(0, 0, 0.38), eye: v(0.5, 1, 0.4), size: 4.65 };
     return {
-      target: worldPoint(view.target), eye: worldPoint(view.eye).normalize(),
+      target: worldPoint(view.target), offset: new THREE.Vector2(), eye: worldPoint(view.eye).normalize(),
       zoom: 8 / (view.size * Math.max(1, height / width)),
     };
   }
@@ -285,17 +302,21 @@ export function createProbeViewer(container, { onReady, onError, onInteract, onA
     transition = null;
     if (animate && !reducedMotion.matches) {
       transition = {
-        ...view, start: performance.now(), fromTarget: controls.target.clone(),
+        ...view, start: performance.now(), fromOffset: viewOffset.clone(), fromTarget: controls.target.clone(),
         fromEye: camera.position.clone().sub(controls.target).normalize(), fromZoom: camera.zoom,
       };
     } else {
       controls.target.copy(view.target);
-      camera.position.copy(view.target).addScaledVector(view.eye, 16);
+      camera.position.copy(view.target).addScaledVector(view.eye, cameraDistance);
       camera.zoom = view.zoom;
-      camera.updateProjectionMatrix();
+      viewOffset.copy(view.offset);
+      updateProjection();
       controls.update();
     }
     invalidate();
+  }
+  function updateProjection() {
+    camera.setViewOffset(width, height, viewOffset.x * width, viewOffset.y * height, width, height);
   }
   function resize() {
     const w = Math.max(1, container.clientWidth);
@@ -306,8 +327,12 @@ export function createProbeViewer(container, { onReady, onError, onInteract, onA
     height = h;
     camera.left = -4 * width / height;
     camera.right = -camera.left;
-    if (oldFit) camera.zoom = currentZoom * pose().zoom / oldFit;
-    camera.updateProjectionMatrix();
+    if (oldFit) {
+      const fit = pose();
+      camera.zoom = currentZoom * fit.zoom / oldFit;
+      viewOffset.copy(fit.offset);
+    }
+    updateProjection();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer.setSize(width, height, false);
     invalidate();
@@ -352,28 +377,29 @@ export function createProbeViewer(container, { onReady, onError, onInteract, onA
   }
   canvas.addEventListener('keydown', keydown);
 
-  const assetUrl = `${import.meta.env.BASE_URL}assets/model-parker.glb`;
-  new GLTFLoader().load(assetUrl, (gltf) => {
-    if (disposed) return;
+  Promise.all([
+    new GLTFLoader().loadAsync(assets + 'model-parker.glb'),
+    new THREE.TextureLoader().loadAsync(assets + 'sun-sprite.webp'),
+  ]).then(([gltf, solarTexture]) => {
+    if (disposed) { solarTexture.dispose(); return; }
+    solarTexture.colorSpace = THREE.SRGBColorSpace;
+    sunMaterial.map = solarTexture;
+    solarDisk.visible = true;
     model = gltf.scene;
     model.traverse((node) => {
       if (node.isMesh) node.castShadow = node.receiveShadow = true;
     });
+    shield = measureShield(model);
+    alignSunToShield(solarDisk, sunlight, shield, sunDistance);
     rig.add(model);
     modelBounds = getVisibleBounds();
-    const lightRay = new THREE.Raycaster();
-    const incidence = worldPoint(v(0, 0, 1));
-    const rayEnd = (x, y, z) => {
-      lightRay.set(worldPoint(v(x, y, z)), incidence);
-      const first = lightRay.intersectObject(model, true)[0];
-      return Math.min(2.45, first ? z + first.distance - 0.008 : Infinity);
-    };
-    diagram.add(buildRadiationDiagram(rayEnd));
+    diagram.add(buildRadiationDiagram(shield, solarDisk.position, model, rig));
+    radiationBounds = new THREE.Box3().setFromObject(diagram, true);
     moveToPose(false);
     renderer.render(scene, camera);
     publishAnchors();
     onReady?.();
-  }, undefined, (error) => { if (!disposed) onError?.(error); });
+  }).catch(error => { if (!disposed) onError?.(error); });
 
   return {
     setMode(nextMode) {
@@ -381,14 +407,13 @@ export function createProbeViewer(container, { onReady, onError, onInteract, onA
       mode = nextMode;
       diagram.visible = mode === 'radiation';
       selected = null;
-      sunlight.position.copy(worldPoint(mode === 'radiation' ? v(0, 0, -5) : v(-1.9, 0.8, -5)));
-      shieldFill.visible = mode !== 'radiation';
       moveToPose();
     },
     selectInstrument(id) {
       if (!(id in instruments)) return;
       mode = 'instruments';
-          selected = id;
+      diagram.visible = false;
+      selected = id;
       moveToPose();
     },
     setAutoRotate(enabled) { controls.autoRotate = Boolean(enabled); invalidate(); },

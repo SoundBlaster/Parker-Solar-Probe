@@ -45,7 +45,6 @@
         <div class="viewer-card">
           <div id="stage" class="stage" data-mode="overview">
             <canvas id="stars" aria-hidden="true"></canvas>
-            <img class="solar-limb" src="/assets/sun-limb.webp" alt="" fetchpriority="high">
             <img id="initial-poster" class="fallback-image" src="/assets/model-poster.webp" alt="">
             <div id="model-surface" tabindex="0" aria-label="Трёхмерная модель. Перетаскивайте для поворота, прокручивайте для масштаба. Стрелки поворачивают, плюс и минус меняют масштаб."></div>
             <div class="stage-top">
@@ -53,7 +52,7 @@
               <button class="stage-button" id="expand" aria-label="На весь экран" title="На весь экран"><span data-icon="expand"></span></button>
             </div>
             <button class="model-tag" id="model-tag" hidden><i></i><span>Тепловой щит</span></button>
-            <div class="radiation-key"><span><i></i>Прямой свет</span><span><i></i>Тень щита</span></div>
+            <div class="radiation-key"><span class="axis-key"><i></i>Ось щита</span><span><i></i>Прямой свет</span><span><i></i>Тень щита</span></div>
             <div class="load-message" id="load-message" role="status">Загрузка модели NASA…</div>
             <div class="stage-bottom">
               <span class="drag-hint"><span data-icon="mouse"></span><span>Вращайте модель</span></span>

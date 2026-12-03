@@ -22,7 +22,9 @@ const solarSource = {
   url: 'https://svs.gsfc.nasa.gov/3980/',
   description: 'Архивный снимок в экстремальном ультрафиолете на длине волны 17,1 нм. Тёплый цвет передаёт интенсивность излучения.',
 };
-let current = 'overview';
+const requestedView = new URL(location.href).searchParams.get('view');
+let current = modes.find(mode => mode.id === requestedView)?.id || 'overview';
+stage.dataset.mode = current;
 let activeInstrument = null;
 let viewer;
 let ready = false;
@@ -69,7 +71,7 @@ function renderInfo() {
   info.setAttribute('aria-labelledby', 'tab-' + current);
   info.innerHTML = `<div class="panel-identity"><span class="panel-symbol">${icon(mode.icon)}</span><span class="kicker">${section.category}</span></div>
     <h2>${instrument?.name || section.title}</h2>
-    <p class="panel-desc">${instrument?.detail || section.description}</p>${choices}${facts}${current === 'radiation' ? '<p class="configuration-note">На модели панели раскрыты. В перигелии большая часть панелей уходит в тень щита.</p>' : ''}
+    <p class="panel-desc">${instrument?.detail || section.description}</p>${choices}${facts}${current === 'radiation' ? '<p class="configuration-note">Схема без масштаба. Лучи параллельны оси щита. При сближении панели частично убираются в тень.</p>' : ''}
     <button class="panel-button" data-open="detail">${instrument ? 'О комплексе ' + instrument.name : mode.cta}${icon('chevron')}</button>`;
   for (const tab of tabs.children) {
     const selected = tab.dataset.mode === current;
@@ -80,7 +82,7 @@ function renderInfo() {
 
 function renderAnchor(anchors = lastAnchors) {
   lastAnchors = anchors;
-  if (!ready || !anchors || rotating || stage.classList.contains('free-orbit')) { tag.hidden = true; return; }
+  if (!ready || !anchors || current === 'radiation' || rotating || stage.classList.contains('free-orbit')) { tag.hidden = true; return; }
   const instrument = instruments.find(entry => entry.id === activeInstrument);
   const point = current === 'instruments' ? (instrument && anchors.instrument) : anchors.shield;
   if (!point?.visible) { tag.hidden = true; return; }
@@ -106,6 +108,10 @@ function setRotating(enabled) {
 function selectMode(id) {
   if (!sections[id]) return;
   current = id;
+  const url = new URL(location.href);
+  if (id === 'overview') url.searchParams.delete('view');
+  else url.searchParams.set('view', id);
+  history.replaceState(history.state, '', url);
   activeInstrument = null;
   stage.dataset.mode = id;
   stage.classList.remove('free-orbit');
@@ -177,7 +183,7 @@ function openDialog(type, trigger, photoIndex) {
   let category, title, body;
   if (type === 'sources') {
     category = 'Библиотека миссии'; title = 'Источники и авторы';
-    body = `<figure class="solar-reference"><img src="${import.meta.env.BASE_URL}assets/sun-disk.webp" alt="Полный диск Солнца в экстремальном ультрафиолете"><figcaption><strong>Корона на длине волны 17,1 нм</strong><span>Диск Солнца в поле зрения обсерватории SDO. Фрагмент этого кадра виден в 3D-сцене.</span></figcaption></figure>` + sourceList([...sources, solarSource], true) + '<p class="caption-note">Солнечный фон — наблюдение SDO в условных цветах. Авторство снимка: NASA/Goddard Space Flight Center Scientific Visualization Studio, the SDO Science Team, and the Virtual Solar Observatory. Модель и фон совмещены в иллюстративном масштабе.</p>';
+    body = `<figure class="solar-reference"><img src="${import.meta.env.BASE_URL}assets/sun-disk.webp" alt="Полный диск Солнца в экстремальном ультрафиолете"><figcaption><strong>Корона на длине волны 17,1 нм</strong><span>Диск Солнца в поле зрения обсерватории SDO. Этот снимок использован для диска Солнца в 3D-сцене.</span></figcaption></figure>` + sourceList([...sources, solarSource], true) + '<p class="caption-note">Солнечный фон — наблюдение SDO в условных цветах. Авторство снимка: NASA/Goddard Space Flight Center Scientific Visualization Studio, the SDO Science Team, and the Virtual Solar Observatory. Модель и фон совмещены в иллюстративном масштабе.</p>';
   } else if (type === 'photo') {
     const photo = photos[photoIndex];
     category = 'Фототека миссии'; title = photo.title;
