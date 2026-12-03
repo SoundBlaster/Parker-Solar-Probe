@@ -6,6 +6,8 @@
   "scripts": {
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
+    "build:pages": "vite build --base=/Parker-Solar-Probe/",
+    "deploy:pages": "npm test && npm run build:pages && npm exec --yes --package=gh-pages@6.3.0 -- gh-pages --dist dist --nojekyll",
     "test": "node --test",
     "preview": "vite preview --host 127.0.0.1"
   },

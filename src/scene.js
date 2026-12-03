@@ -352,7 +352,7 @@ export function createProbeViewer(container, { onReady, onError, onInteract, onA
   }
   canvas.addEventListener('keydown', keydown);
 
-  const assetUrl = (import.meta.env?.BASE_URL || '/') + 'assets/model-parker.glb';
+  const assetUrl = `${import.meta.env.BASE_URL}assets/model-parker.glb`;
   new GLTFLoader().load(assetUrl, (gltf) => {
     if (disposed) return;
     model = gltf.scene;

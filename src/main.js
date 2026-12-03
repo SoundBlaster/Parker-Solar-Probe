@@ -168,7 +168,7 @@ function sourceList(items, descriptions = false) {
   return `<ul class="source-list">${items.map(item => `<li><a href="${item.url}" target="_blank" rel="noopener noreferrer"><span>${item.label}</span>${icon('external')}${descriptions && item.description ? '<small>' + item.description + '</small>' : ''}</a></li>`).join('')}</ul>`;
 }
 const instrumentMap = `<figure class="instrument-map">
-  <a href="/assets/instrument-map.webp" target="_blank" rel="noopener" aria-label="Открыть схему приборов в полном разрешении"><img src="/assets/instrument-map.webp" alt="Расположение узлов зонда с двух сторон по схеме NASA. Чаша SWEAP выступает за край щита, WISPR смотрит вбок из тени, магнитометры FIELDS вынесены на штангу."></a>
+  <a href="${import.meta.env.BASE_URL}assets/instrument-map.webp" target="_blank" rel="noopener" aria-label="Открыть схему приборов в полном разрешении"><img src="${import.meta.env.BASE_URL}assets/instrument-map.webp" alt="Расположение узлов зонда с двух сторон по схеме NASA. Чаша SWEAP выступает за край щита, WISPR смотрит вбок из тени, магнитометры FIELDS вынесены на штангу."></a>
   <figcaption>Схема NASA в двух ракурсах. Нажмите для увеличения.<br>NASA / Johns Hopkins APL / Margaret Brown</figcaption>
 </figure>`;
 function openDialog(type, trigger, photoIndex) {
@@ -177,7 +177,7 @@ function openDialog(type, trigger, photoIndex) {
   let category, title, body;
   if (type === 'sources') {
     category = 'Библиотека миссии'; title = 'Источники и авторы';
-    body = '<figure class="solar-reference"><img src="/assets/sun-disk.webp" alt="Полный диск Солнца в экстремальном ультрафиолете"><figcaption><strong>Корона на длине волны 17,1 нм</strong><span>Диск Солнца в поле зрения обсерватории SDO. Фрагмент этого кадра виден в 3D-сцене.</span></figcaption></figure>' + sourceList([...sources, solarSource], true) + '<p class="caption-note">Солнечный фон — наблюдение SDO в условных цветах. Авторство снимка: NASA/Goddard Space Flight Center Scientific Visualization Studio, the SDO Science Team, and the Virtual Solar Observatory. Модель и фон совмещены в иллюстративном масштабе.</p>';
+    body = `<figure class="solar-reference"><img src="${import.meta.env.BASE_URL}assets/sun-disk.webp" alt="Полный диск Солнца в экстремальном ультрафиолете"><figcaption><strong>Корона на длине волны 17,1 нм</strong><span>Диск Солнца в поле зрения обсерватории SDO. Фрагмент этого кадра виден в 3D-сцене.</span></figcaption></figure>` + sourceList([...sources, solarSource], true) + '<p class="caption-note">Солнечный фон — наблюдение SDO в условных цветах. Авторство снимка: NASA/Goddard Space Flight Center Scientific Visualization Studio, the SDO Science Team, and the Virtual Solar Observatory. Модель и фон совмещены в иллюстративном масштабе.</p>';
   } else if (type === 'photo') {
     const photo = photos[photoIndex];
     category = 'Фототека миссии'; title = photo.title;
