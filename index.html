@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b0e12">
+  <meta name="description" content="Исследуйте Parker Solar Probe со всех сторон. Официальная 3D-модель NASA, тепловая защита, научные приборы и снимки солнечной короны.">
+  <title>Parker Solar Probe · Helio Atlas</title>
+  <link rel="icon" href="/Parker-Solar-Probe/favicon.svg" type="image/svg+xml">
+  <script type="module" crossorigin src="/Parker-Solar-Probe/assets/index-BNog1CDT.js"></script>
+  <link rel="stylesheet" crossorigin href="/Parker-Solar-Probe/assets/index-DCE6Vn9-.css">
+</head>
+<body>
+  <a class="skip" href="#explorer">К 3D-модели</a>
+  <header class="masthead">
+    <div class="shell mast-inner">
+      <a href="#top" class="brand" aria-label="Helio Atlas, к началу"><span data-brand></span>Helio<span class="brand-light">Atlas</span></a>
+      <nav aria-label="Основная навигация" class="primary-nav">
+        <a class="nav-current" data-nav="explorer" href="#explorer">Обозреватель</a>
+        <button data-open="mission">О миссии</button>
+        <a data-nav="gallery" href="#gallery">Фототека</a>
+      </nav>
+      <button class="sources-link" data-open="sources"><span data-icon="book"></span><span>Источники</span><span data-icon="external"></span></button>
+    </div>
+  </header>
+  <main class="shell" id="top">
+    <section class="intro" aria-labelledby="page-title">
+      <div>
+        <p class="eyebrow"><span class="accent-rule"></span>АТЛАС МИССИЙ <span class="slash">/</span> ГЕЛИОФИЗИКА</p>
+        <h1 id="page-title" lang="en">Parker Solar Probe<span class="title-period">.</span></h1>
+        <p class="lead">Первый космический аппарат, вошедший в корону Солнца.</p>
+      </div>
+      <button class="orbit-figure" data-open="orbit" aria-label="Посмотреть схему орбиты зонда">
+        <svg viewBox="0 0 270 108" fill="none" aria-hidden="true">
+          <defs><linearGradient id="trace" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#ffac64"/><stop offset="1" stop-color="#9b5c31"/></linearGradient></defs>
+          <g stroke="#34404a" stroke-width=".8" stroke-dasharray="2 4"><path d="M8 73h246M86 12v87"/><ellipse cx="86" cy="64" rx="54" ry="23" transform="rotate(-18 86 64)"/><ellipse cx="86" cy="64" rx="83" ry="37" transform="rotate(-18 86 64)"/></g>
+          <ellipse cx="140" cy="49" rx="83" ry="27" transform="rotate(-18 140 49)" stroke="url(#trace)" stroke-width="1.1"/>
+          <circle cx="70" cy="72" r="9" stroke="#a16736" stroke-width=".75"/><circle cx="70" cy="72" r="4.5" fill="#fca155"/>
+          <circle cx="193" cy="17.5" r="3.2" fill="#f5b479"/><path d="M193 13.5V7h32" stroke="#805a38" stroke-width=".75"/>
+        </svg>
+        <span>Орбита зонда <span data-icon="external"></span></span>
+      </button>
+    </section>
+    <section id="explorer" aria-label="Интерактивный обозреватель">
+      <div class="exploration">
+        <div class="viewer-card">
+          <div id="stage" class="stage" data-mode="overview">
+            <canvas id="stars" aria-hidden="true"></canvas>
+            <img class="solar-limb" src="/Parker-Solar-Probe/assets/sun-limb.webp" alt="" fetchpriority="high">
+            <img id="initial-poster" class="fallback-image" src="/Parker-Solar-Probe/assets/model-poster.webp" alt="">
+            <div id="model-surface" tabindex="0" aria-label="Трёхмерная модель. Перетаскивайте для поворота, прокручивайте для масштаба. Стрелки поворачивают, плюс и минус меняют масштаб."></div>
+            <div class="stage-top">
+              <div class="view-label"><i></i> 3D-ОБОЗРЕВАТЕЛЬ</div>
+              <button class="stage-button" id="expand" aria-label="На весь экран" title="На весь экран"><span data-icon="expand"></span></button>
+            </div>
+            <button class="model-tag" id="model-tag" hidden><i></i><span>Тепловой щит</span></button>
+            <div class="radiation-key"><span><i></i>Прямой свет</span><span><i></i>Тень щита</span></div>
+            <div class="load-message" id="load-message" role="status">Загрузка модели NASA…</div>
+            <div class="stage-bottom">
+              <span class="drag-hint"><span data-icon="mouse"></span><span>Вращайте модель</span></span>
+              <div class="control-panel" aria-label="Управление моделью">
+                <button id="auto" aria-label="Автовращение" aria-pressed="false" title="Автовращение"><span data-icon="rotate"></span></button>
+                <i></i><button id="zoom-out" aria-label="Отдалить" title="Отдалить"><span data-icon="minus"></span></button>
+                <button id="zoom-in" aria-label="Приблизить" title="Приблизить"><span data-icon="plus"></span></button>
+                <i></i><button id="reset" aria-label="Сбросить ракурс" title="Сбросить ракурс"><span data-icon="reset"></span></button>
+              </div>
+            </div>
+          </div>
+          <div id="mode-tabs" role="tablist" aria-label="Режим просмотра"></div>
+        </div>
+        <aside id="info-panel" tabindex="0" role="tabpanel" aria-labelledby="tab-overview"></aside>
+      </div>
+    </section>
+    <section class="numbers" aria-labelledby="numbers-title">
+      <div class="section-line"><h2 id="numbers-title">Миссия в цифрах</h2><span class="line-fill"></span><span class="section-note">NASA <span>/</span> JHU APL</span></div>
+      <div class="metric-grid">
+        <article class="metric"><span class="metric-icon" data-icon="orbit"></span><div><h3>Сближение с Солнцем</h3><p>6,1 <small>млн км</small></p><span>Над поверхностью · 24.12.2024</span></div></article>
+        <article class="metric"><span class="metric-icon" data-icon="speed"></span><div><h3>Скорость в перигелии</h3><p>690 000 <small>км/ч</small></p><span>Относительно Солнца · 24.12.2024</span></div></article>
+        <article class="metric"><span class="metric-icon" data-icon="temp"></span><div><h3>Нагрев щита</h3><p>1 400 <small>°C</small></p><span>Расчётная температура внешней стороны</span></div></article>
+      </div>
+    </section>
+    <section id="gallery" class="gallery" aria-labelledby="gallery-title">
+      <div class="section-line"><h2 id="gallery-title">Фототека миссии</h2><span class="line-fill"></span><span class="section-note">Архив наблюдений и испытаний</span></div>
+      <div class="photo-grid" id="photos"></div>
+    </section>
+    <footer><a class="brand footer-brand" href="#top"><span data-brand></span>Helio<span class="brand-light">Atlas</span></a><span>Атлас космических миссий</span><button data-open="sources">Источники и авторы <span data-icon="external"></span></button></footer>
+  </main>
+  <dialog id="dialog" aria-labelledby="dialog-title"><div class="dialog-head"><span class="dialog-category"></span><button class="dialog-close" aria-label="Закрыть" title="Закрыть"><span data-icon="close"></span></button></div><div id="dialog-body"></div></dialog>
+</body>
+</html>
